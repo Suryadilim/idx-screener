@@ -5,7 +5,7 @@ function rsi(c,n=14){if(c.length<n+1)return null;let g=0,l=0;for(let i=c.length-
 async function analyze(t){
   const r=await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${t}.JK?range=1y&interval=1d&events=div`,{headers:{"User-Agent":"Mozilla/5.0"}});
   const d=await r.json();const res=d.chart.result[0];const ts=res.timestamp,q=res.indicators.quote[0];const divs=res.events&&res.events.dividends?Object.values(res.events.dividends).sort((a,b)=>a.date-b.date):[];const lastDiv=divs[divs.length-1]||null;
-  const rows=[];for(let i=0;i<ts.length;i++)if(q.close[i]&&q.volume[i])rows.push([ts[i],q.close[i],q.volume[i],q.high[i],q.low[i]]);
+  const rows=[];for(let i=0;i<ts.length;i++)if(q.close[i]&&q.volume[i])rows.push([ts[i],q.close[i],q.volume[i],q.high[i],q.low[i],q.open[i]||q.close[i]]);
   const c=rows.map(x=>x[1]),v=rows.map(x=>x[2]),last=c[c.length-1];
   const ma20=c.slice(-20).reduce((a,b)=>a+b)/20,ma50=c.slice(-50).reduce((a,b)=>a+b)/50;
   const vr=v[v.length-1]/(v.slice(-20,-1).reduce((a,b)=>a+b)/19);
@@ -30,7 +30,7 @@ export default{async fetch(req,env){
   if(url.pathname==="/api/screen"){
     const part=Math.min(3,Math.max(0,parseInt(url.searchParams.get("part")||"0")||0));
     const slice=TICKERS.slice(part*35,(part+1)*35);
-    const cache=caches.default;const key=new Request(url.origin+"/api/screen-cache-v12-"+part);
+    const cache=caches.default;const key=new Request(url.origin+"/api/screen-cache-v13-"+part);
     let hit=await cache.match(key);if(hit)return hit;
     const settled=await Promise.allSettled(slice.map(analyze));
     const out=settled.filter(s=>s.status==="fulfilled").map(s=>s.value).sort((a,b)=>b.score-a.score||b.rr-a.rr);
