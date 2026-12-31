@@ -1,0 +1,72 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Screener Saham IDX</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 rx=%2720%27 fill=%27%230b0e14%27/%3E%3Cpath d=%27M15 75 L38 50 L55 62 L85 25%27 stroke=%27%232ecc71%27 stroke-width=%279%27 fill=%27none%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3Cpath d=%27M68 25 L85 25 L85 42%27 stroke=%27%232ecc71%27 stroke-width=%279%27 fill=%27none%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<style>body{background:#0b0e14;color:#e6e6e6;font-family:system-ui,sans-serif;margin:0;padding:20px}h1{font-size:22px;margin:0 0 4px}.sub{color:#8b93a7;font-size:13px;margin-bottom:16px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:7px 8px;border-bottom:1px solid #1c2230;text-align:right;white-space:nowrap}th{color:#8b93a7}td.tk{font-weight:700;text-align:left}td.why{text-align:left;white-space:normal;color:#aab3c5;min-width:220px}.up{color:#2ecc71}.down{color:#e74c3c}.score{background:#1c2b1c;color:#2ecc71;padding:2px 8px;border-radius:10px;font-weight:700}input{background:#131824;border:1px solid #2a3247;color:#fff;padding:9px 12px;border-radius:8px;width:240px;margin-bottom:14px}.wrap{overflow-x:auto}</style></head>
+<body><h1>📈 Screener Saham IDX</h1><div class="sub" id="sub">Loading data penutupan terakhir…</div>
+<div id="summary" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px"></div>
+<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px" id="groupbtns"></div>
+<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px" id="sortbtns"></div>
+<div id="robot" style="background:#101623;border:1px solid #2ecc71;border-radius:12px;padding:16px;margin-bottom:16px">
+<div style="font-size:17px;font-weight:700">🤖 Robot Trading — Sinyal Beli</div>
+<div style="color:#8b93a7;font-size:12px;margin:4px 0 10px">Modal <input id="modal" type="number" value="1000000" style="width:130px;margin:0" oninput="renderRobot()"> rupiah · sinyal dari skor tren+volume+breakout+RSI · bukan jaminan untung, klik beli tetap di aplikasi sekuritas</div>
+<div id="robotsig">Loading sinyal…</div></div>
+<input id="q" placeholder="Cari ticker… e.g. BBCA" oninput="f()" onkeydown="if(event.key==='Enter')showChart(this.value.trim().toUpperCase())">
+<div id="panel" style="display:none;background:#101623;border:1px solid #232c42;border-radius:12px;padding:16px;margin-bottom:16px">
+<div id="ptitle" style="font-size:18px;font-weight:700"></div><div id="pverdict" style="margin:6px 0;font-size:15px"></div>
+<div style="margin:8px 0;display:flex;gap:6px;flex-wrap:wrap" id="tfbtns"></div>
+<canvas id="cv" width="1100" height="380" style="width:100%;height:auto;background:#0b0e14;border-radius:8px"></canvas>
+<div style="color:#8b93a7;font-size:12px;margin-top:6px"><span style="color:#2ecc71">▮ Candle hijau naik</span> <span style="color:#e74c3c">▮ merah turun</span> <span style="color:#f1c40f">— MA20</span> <span style="color:#3498db">— MA50</span> <span style="color:#9b59b6">— MA200</span> · pilih timeframe di atas · klik baris saham buat ganti chart</div>
+<div id="preasons" style="margin-top:8px;color:#aab3c5;font-size:13px"></div></div><div class="wrap"><table id="t"><thead><tr><th>#</th><th>Ticker</th><th>Close</th><th>%</th><th>Arah</th><th>Entry</th><th>Target</th><th>Stop Loss</th><th>R/R</th><th>RSI</th><th>Dividen Terakhir</th><th>Yield</th><th>Volume Hari Ini</th><th>Vol x</th><th>Alasan / Risiko</th></tr></thead><tbody id="tb"></tbody></table></div>
+<script>
+const fmt=n=>n.toLocaleString('id-ID');
+Promise.all([0,1,2,3].map(p=>fetch('/api/screen?part='+p+'&v=13').then(r=>r.json()))).then(parts=>{const d={date:parts.map(x=>x.date).sort().pop(),results:parts.flatMap(x=>x.results).sort((a,b)=>b.score-a.score||b.rr-a.rr)};
+ document.getElementById('sub').textContent=`Penutupan ${d.date} · ${d.results.length} saham likuid · Update otomatis tiap hari bursa setelah tutup · Skor: tren MA + volume + breakout + RSI · Data Yahoo Finance (delayed, bukan feed langsung IDX) · Bukan rekomendasi beli`;
+ window._data=d.results;renderRows(d.results);summary(d.results);sortBtns();groupBtns();renderRobot();
+}).catch(()=>document.getElementById('sub').textContent='Gagal ambil data, refresh lagi.');
+function renderRobot(){const m=+document.getElementById('modal').value||0;const top=(window._data||[]).filter(o=>o.score>=70&&Math.floor(m/(o.entry*100))>=1).slice(0,5);
+ document.getElementById('robotsig').innerHTML=top.length?top.map(o=>{const lot=Math.floor(m/(o.entry*100));return `<div style="padding:8px 0;border-bottom:1px solid #1c2230"><b>${o.ticker}</b> skor ${o.score} · Entry <b>${fmt(o.entry)}</b> · Target <span class="up">${fmt(o.target)}</span> · SL <span class="down">${fmt(o.sl)}</span> · Beli <b>${fmt(lot)} lot</b> (Rp${fmt(lot*o.entry*100)})</div>`}).join(''):'Belum ada sinyal kuat / modal kurang buat 1 lot.'}
+function f(){let q=document.getElementById('q').value.toUpperCase();document.querySelectorAll('#tb tr').forEach(r=>r.style.display=r.cells[1].textContent.includes(q)?'':'none')}
+function rowHtml(o,i){return `<tr onclick="showChart('${o.ticker}')" style="cursor:pointer"><td>${i+1}</td><td class="tk">${o.ticker}</td><td>${fmt(o.close)}</td><td class="${o.chg>=0?'up':'down'}">${o.chg>=0?'+':''}${o.chg.toFixed(2)}%</td><td><span class="score" style="color:${o.score>=45?'#2ecc71':'#e74c3c'}">${o.score>=45?'▲ Naik':'▼ Turun'}</span></td><td>${fmt(o.entry)}</td><td class="up">${fmt(o.target)}</td><td class="down">${fmt(o.sl)}</td><td>${o.rr}</td><td>${o.rsi??'-'}</td><td>${o.div_amount?fmt(o.div_amount)+' ('+o.div_date+')':'-'}</td><td>${o.div_yield?o.div_yield+'%':'-'}</td><td>${o.volume>=1e6?(o.volume/1e6).toFixed(1).replace('.',',')+' jt':fmt(Math.round(o.volume/1000))+' rb'} lembar</td><td>${o.vol_ratio}x</td><td class="why">${o.reasons.join('; ')||'-'}${o.risks.length?' | Risiko: '+o.risks.join(', '):''}</td></tr>`}
+function renderRows(arr){document.getElementById('tb').innerHTML=arr.map(rowHtml).join('')}
+function summary(r){const up=r.filter(o=>o.chg>0).length,down=r.filter(o=>o.chg<0).length;
+ const top=[...r].sort((a,b)=>b.chg-a.chg)[0],bot=[...r].sort((a,b)=>a.chg-b.chg)[0],vol=[...r].sort((a,b)=>b.volume-a.volume)[0],best=r[0];
+ const card=(t,v,c)=>`<div style="background:#101623;border:1px solid #232c42;border-radius:10px;padding:10px 14px;min-width:140px"><div style="color:#8b93a7;font-size:11px">${t}</div><div style="font-weight:700;color:${c||'#fff'}">${v}</div></div>`;
+ document.getElementById('summary').innerHTML=card('Saham naik / turun',up+' naik · '+down+' turun')+card('Paling naik',best.ticker+' · ▲ Naik','#2ecc71')+card('Naik terbesar',top.ticker+' +'+top.chg.toFixed(2)+'%','#2ecc71')+card('Turun terbesar',bot.ticker+' '+bot.chg.toFixed(2)+'%','#e74c3c')+card('Volume terbesar',vol.ticker+' '+(vol.volume/1e6).toFixed(1).replace('.',',')+' jt lembar');}
+const GROUPS={Semua:null,Bluechip:"BBCA BBRI BMRI BBNI TLKM ASII UNTR ICBP INDF KLBF CPIN GGRM HMSP AMRT MDKA ANTM ADRO PTBA ITMG PGAS EXCL ISAT TOWR BRIS ARTO GOTO EMTK JSMR SMGR INTP UNVR MYOR AALI".split(' '),Prayogo:"BREN BRPT TPIA CUAN PTRO CDIA".split(' '),ASG:"PANI CBDK".split(' ')};
+function groupBtns(){document.getElementById('groupbtns').innerHTML=Object.keys(GROUPS).map(k=>`<button onclick="filterGroup('${k}')" style="background:#14251a;color:#2ecc71;border:1px solid #2ecc71;padding:6px 12px;border-radius:8px;cursor:pointer;font-weight:700">${k}</button>`).join('');}
+function filterGroup(k){const g=GROUPS[k];renderRows(g?window._data.filter(o=>g.includes(o.ticker)):window._data)}
+function sortBtns(){const opts=[['score','Paling naik'],['volume','Volume terbesar'],['chg','Naik terbesar'],['chgAsc','Turun terbesar'],['rr','R/R terbaik']];
+ document.getElementById('sortbtns').innerHTML=opts.map(([k,l])=>`<button onclick="sortBy('${k}')" style="background:#1c2230;color:#e6e6e6;border:0;padding:6px 12px;border-radius:8px;cursor:pointer;font-weight:700">${l}</button>`).join('');}
+function sortBy(k){const r=[...window._data];if(k==='chgAsc')r.sort((a,b)=>a.chg-b.chg);else r.sort((a,b)=>b[k]-a[k]);renderRows(r)}
+let curT='',curTf='6m';
+async function showChart(t,tf){if(!t)return;curT=t;if(tf)curTf=tf;
+ document.getElementById('tfbtns').innerHTML=[['1d','1 Hari'],['3d','3 Hari'],['7d','7 Hari'],['15d','15 Hari'],['30d','30 Hari'],['6m','6 Bulan']].map(([k,l])=>`<button onclick="showChart(curT,'${k}')" style="background:${k===curTf?'#2ecc71':'#1c2230'};color:${k===curTf?'#000':'#e6e6e6'};border:0;padding:6px 12px;border-radius:8px;cursor:pointer;font-weight:700">${l}</button>`).join('');const p=document.getElementById('panel');p.style.display='block';document.getElementById('ptitle').textContent=t+' — loading…';
+ try{const d=await fetch('/api/chart?t='+t+'&tf='+curTf+'&v=13').then(r=>r.json());if(d.error)throw 0;
+ document.getElementById('ptitle').textContent=`${d.ticker} · ${fmt(d.last)} (${d.chg>=0?'+':''}${d.chg}%) · RSI ${d.rsi??'-'} · Volume hari ini ${d.volume>=1e6?(d.volume/1e6).toFixed(1).replace('.',',')+' juta':fmt(Math.round(d.volume/1000))+' ribu'} lembar (${fmt(Math.round(d.volume/100))} lot)`;
+ const col=d.verdict.includes('NAIK')?'#2ecc71':d.verdict.includes('TURUN')?'#e74c3c':'#f1c40f';
+ document.getElementById('pverdict').innerHTML=`<b style="color:${col}">${d.verdict}</b> <span style="color:#aab3c5">· Entry ${fmt(d.entry)} · Target ${fmt(d.target)} · Stop Loss ${fmt(d.sl)} · Support ${fmt(d.support)} · Resistance ${fmt(d.resistance)}</span>`;
+ document.getElementById('preasons').textContent=d.reasons.join(' · ')+(d.dividends&&d.dividends.length?' | Dividen: '+d.dividends.map(x=>x.kind+' Rp'+fmt(x.amount)+' ex '+x.date).join(', '):' | Dividen: belum ada data');
+ draw(d);}catch(e){document.getElementById('ptitle').textContent=t+' — data tidak ditemukan'}}
+function draw(d){const cv=document.getElementById('cv'),x=cv.getContext('2d'),W=cv.width,H=cv.height,pad=50;x.clearRect(0,0,W,H);
+ const lim=d.closes.length;const N=Math.min(lim,d.closes.length),s=d.closes.length-N;
+ const closes=d.closes.slice(s),opens=d.opens.slice(s),highs=d.highs.slice(s),lows=d.lows.slice(s);
+ const ma20=d.ma20.slice(s),ma50=d.ma50.slice(s),ma200=d.ma200.slice(s),dates=d.dates.slice(s);
+ const all=[...highs,...lows];
+ let mn=Math.min(...all),mx=Math.max(...all);const rg=(mx-mn)||1;mn-=rg*0.05;mx+=rg*0.05;
+ const step=(W-pad-10)/N,X=i=>pad+step*(i+0.5),Y=v=>10+(mx-v)/(mx-mn)*(H-40);
+ x.strokeStyle='#1c2230';x.fillStyle='#8b93a7';x.font='12px system-ui';
+ for(let g=0;g<=4;g++){const v=mn+(mx-mn)*g/4,y=Y(v);x.beginPath();x.moveTo(pad,y);x.lineTo(W-10,y);x.stroke();x.fillText(fmt(Math.round(v)),4,y+4)}
+ x.fillText(dates[0],pad,H-8);x.fillText(dates[dates.length-1],W-90,H-8);
+ const bw=Math.max(2,step*0.65);
+ for(let i=0;i<N;i++){const up=closes[i]>=opens[i],col=up?'#2ecc71':'#e74c3c';x.strokeStyle=col;x.fillStyle=col;x.lineWidth=1;
+  x.beginPath();x.moveTo(X(i),Y(highs[i]));x.lineTo(X(i),Y(lows[i]));x.stroke();
+  const y1=Y(Math.max(opens[i],closes[i])),y2=Y(Math.min(opens[i],closes[i]));
+  x.fillRect(X(i)-bw/2,y1,bw,Math.max(1,y2-y1));}
+ const line=(arr,color,width)=>{x.strokeStyle=color;x.lineWidth=width;x.beginPath();let started=false;arr.forEach((v,i)=>{if(v==null)return;if(!started){x.moveTo(X(i),Y(v));started=true}else x.lineTo(X(i),Y(v))});x.stroke()};
+ line(ma200,'#9b59b6',1.8);line(ma50,'#3498db',1.8);line(ma20,'#f1c40f',1.8);}
+</script><div style="margin-top:24px;background:#101623;border:1px solid #232c42;border-radius:12px;padding:16px;color:#aab3c5;font-size:13px;line-height:1.7">
+<b style="color:#fff;font-size:15px">Cara kerja web ini (web scraping)</b><br>
+Web ini ngumpulin data saham otomatis, nggak manual. Setiap dibuka, server mengambil data harga, volume, high/low 104 saham dari Yahoo Finance, lalu menghitung MA20/50/200, RSI, MACD, skor tren, entry, target, dan stop loss. Hasilnya ditampilkan jadi tabel + chart candlestick di atas.<br>
+Data diperbarui otomatis tiap hari bursa setelah tutup (cache 1 jam). Ini contoh web scraping: data dari web lain diambil robot, diolah, lalu disajikan ulang jadi informasi yang gampang dibaca. Bukan rekomendasi beli/jual, keputusan tetap di tangan masing-masing.
+</div>
+<footer style="margin-top:24px;padding-top:14px;border-top:1px solid #1c2230;color:#8b93a7;font-size:13px;text-align:center">© <span id="yr"></span> Suryadi Lim · Screener Saham IDX · Data Yahoo Finance (delayed) · Bukan rekomendasi investasi</footer>
+<script>document.getElementById('yr').textContent=new Date().getFullYear()</script></body></html>
