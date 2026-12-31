@@ -10,7 +10,7 @@ async function analyze(t){
   const ma20=c.slice(-20).reduce((a,b)=>a+b)/20,ma50=c.slice(-50).reduce((a,b)=>a+b)/50;
   const vr=v[v.length-1]/(v.slice(-20,-1).reduce((a,b)=>a+b)/19);
   const hi20=Math.max(...rows.slice(-21,-1).map(x=>x[3])),lo20=Math.min(...rows.slice(-20).map(x=>x[4]));
-  const hi60=Math.max(...rows.slice(-60).map(x=>x[3])),chg=(last/c[c.length-2]-1)*100,rr=rsi(c);
+  const hi60=Math.max(...rows.slice(-60).map(x=>x[3])),chg=(last/rows[rows.length-1][5]-1)*100,rr=rsi(c);
   let score=0;const reasons=[],risks=[];
   const mom5=(last/c[c.length-6]-1)*100,mom20=(last/c[c.length-21]-1)*100;
   if(last>ma20&&ma20>ma50){score+=30;reasons.push("Uptrend MA20>MA50")}else if(last>ma20){score+=20;reasons.push("Di atas MA20")}else if(ma20>ma50){score+=10;reasons.push("MA20>MA50")}else risks.push("Di bawah MA20");
@@ -23,7 +23,7 @@ async function analyze(t){
   score=Math.max(0,Math.min(100,score));
   const entry=rnd(last),target=rnd(Math.max(hi60,last*1.08));let sl=rnd(Math.min(lo20,ma20)*0.99);if(sl>=entry)sl=rnd(entry*0.95);
   const date=new Date(rows[rows.length-1][0]*1000+7*3600*1000).toISOString().slice(0,10);
-  return{ticker:t,close:rnd(last),chg:+chg.toFixed(2),rsi:rr?Math.round(rr):null,vol_ratio:+vr.toFixed(2),volume:v[v.length-1],div_amount:lastDiv?lastDiv.amount:null,div_date:lastDiv?new Date(lastDiv.date*1000+7*3600*1000).toISOString().slice(0,10):null,div_yield:lastDiv?+(lastDiv.amount/last*100).toFixed(2):null,entry,target,sl,rr:entry>sl?+((target-entry)/(entry-sl)).toFixed(2):0,score,reasons,risks,date};
+  return{ticker:t,open:rnd(rows[rows.length-1][5]),close:rnd(last),chg:+chg.toFixed(2),rsi:rr?Math.round(rr):null,vol_ratio:+vr.toFixed(2),volume:v[v.length-1],div_amount:lastDiv?lastDiv.amount:null,div_date:lastDiv?new Date(lastDiv.date*1000+7*3600*1000).toISOString().slice(0,10):null,div_yield:lastDiv?+(lastDiv.amount/last*100).toFixed(2):null,entry,target,sl,rr:entry>sl?+((target-entry)/(entry-sl)).toFixed(2):0,score,reasons,risks,date};
 }
 export default{async fetch(req,env){
   const url=new URL(req.url);
@@ -68,7 +68,7 @@ export default{async fetch(req,env){
     const hi60=Math.max(...fullRows.slice(-60).map(x=>x[3])),lo20=Math.min(...fullRows.slice(-20).map(x=>x[4]));
     const entry=rnd(last),target=rnd(Math.max(hi60,last*1.08));let sl=rnd(Math.min(lo20,m20)*0.99);if(sl>=entry)sl=rnd(entry*0.95);
     const divs=(res.events&&res.events.dividends?Object.values(res.events.dividends):[]).sort((a,b)=>b.date-a.date).slice(0,5).map(d=>({amount:d.amount,date:new Date(d.date*1000+7*3600*1000).toISOString().slice(0,10),kind:(()=>{const m=new Date(d.date*1000+7*3600*1000).getUTCMonth()+1;return m>=8?'interim':'final'})()}));
-    const view=fullRows.slice(-cfg[2]);const off=fullRows.length-view.length;const body=JSON.stringify({ticker:t,dates:view.map(x=>{const d=new Date(x[0]*1000+7*3600*1000);return cfg[1]==="1d"?d.toISOString().slice(0,10):d.toISOString().slice(5,16).replace("T"," ")}),closes:c.slice(off),opens:view.map(x=>x[5]),highs:view.map(x=>x[3]),lows:view.map(x=>x[4]),ma20:ma20.slice(off),ma50:ma50.slice(off),ma200:ma200.slice(off),last:rnd(last),chg:+((last/c[c.length-2]-1)*100).toFixed(2),rsi:rr?Math.round(rr):null,verdict,pts,reasons,entry,target,sl,support:rnd(lo20),resistance:rnd(hi60),dividends:divs,volume:(()=>{const lastDay=new Date(fullRows[fullRows.length-1][0]*1000+7*3600*1000).toISOString().slice(0,10);return fullRows.filter(x=>new Date(x[0]*1000+7*3600*1000).toISOString().slice(0,10)===lastDay).reduce((a,x)=>a+(x[2]||0),0)})()});
+    const view=fullRows.slice(-cfg[2]);const off=fullRows.length-view.length;const body=JSON.stringify({ticker:t,dates:view.map(x=>{const d=new Date(x[0]*1000+7*3600*1000);return cfg[1]==="1d"?d.toISOString().slice(0,10):d.toISOString().slice(5,16).replace("T"," ")}),closes:c.slice(off),opens:view.map(x=>x[5]),highs:view.map(x=>x[3]),lows:view.map(x=>x[4]),ma20:ma20.slice(off),ma50:ma50.slice(off),ma200:ma200.slice(off),last:rnd(last),chg:+((last/fullRows[fullRows.length-1][5]-1)*100).toFixed(2),rsi:rr?Math.round(rr):null,verdict,pts,reasons,entry,target,sl,support:rnd(lo20),resistance:rnd(hi60),dividends:divs,volume:(()=>{const lastDay=new Date(fullRows[fullRows.length-1][0]*1000+7*3600*1000).toISOString().slice(0,10);return fullRows.filter(x=>new Date(x[0]*1000+7*3600*1000).toISOString().slice(0,10)===lastDay).reduce((a,x)=>a+(x[2]||0),0)})()});
     const resp=new Response(body,{headers:{"content-type":"application/json","cache-control":"public, max-age=3600"}});
     await cache.put(key,resp.clone());return resp;
   }
